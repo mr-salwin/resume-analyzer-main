@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Resume Analyzer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f0f0f0;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333333;
+    }
+
+    p.subtitle {
+      text-align: center;
+      color: #666666;
+      margin-top: -10px;
+    }
+
+    .container {
+      background-color: white;
+      max-width: 700px;
+      margin: 30px auto;
+      padding: 30px;
+      border: 1px solid #cccccc;
+      border-radius: 5px;
+    }
+
+    label {
+      font-weight: bold;
+      display: block;
+      margin-bottom: 5px;
+      color: #333333;
+    }
+
+    input[type="file"] {
+      display: block;
+      margin-bottom: 20px;
+      padding: 5px;
+      width: 100%;
+    }
+
+    button {
+      background-color: #4CAF50;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    button:hover {
+      background-color: #45a049;
+    }
+
+    button:disabled {
+      background-color: #aaaaaa;
+      cursor: not-allowed;
+    }
+
+    #result {
+      margin-top: 25px;
+    }
+
+    .result-box {
+      background-color: #f9f9f9;
+      border: 1px solid #dddddd;
+      border-radius: 4px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+
+    .result-box h3 {
+      margin-top: 0;
+      color: #333333;
+      border-bottom: 1px solid #dddddd;
+      padding-bottom: 8px;
+    }
+
+    .result-box p {
+      margin: 6px 0;
+      color: #444444;
+      font-size: 14px;
+    }
+
+    .skill-tag {
+      display: inline-block;
+      background-color: #e0f0ff;
+      color: #0055aa;
+      padding: 3px 8px;
+      border-radius: 3px;
+      margin: 3px;
+      font-size: 13px;
+    }
+
+    .error {
+      color: red;
+      font-weight: bold;
+      padding: 10px;
+      border: 1px solid red;
+      border-radius: 4px;
+      background-color: #fff0f0;
+    }
+
+    .loading {
+      color: #666666;
+      font-style: italic;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    table td {
+      padding: 6px 10px;
+      border: 1px solid #dddddd;
+    }
+
+    table td:first-child {
+      font-weight: bold;
+      background-color: #f0f0f0;
+      width: 35%;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Resume Analyzer</h1>
+  <p class="subtitle">Upload a resume and get instant analysis using AI</p>
+
+  <div class="container">
+
+    <label for="fileInput">Select Resume File (.docx):</label>
+    <input type="file" id="fileInput" accept=".docx,.doc" />
+
+    <button id="analyzeBtn" onclick="analyzeResume()">Analyze Resume</button>
+
+    <div id="result"></div>
+
+  </div>
+
+<script>
+  async function analyzeResume() {
+    const fileInput = document.getElementById('fileInput');
+    const resultDiv = document.getElementById('result');
+    const btn = document.getElementById('analyzeBtn');
+
+    // Check if file is selected
+    if (!fileInput.files[0]) {
+      alert('Please select a resume file first!');
+      return;
+    }
+
+    const file = fileInput.files[0];
+
+    // Show loading message
+    btn.disabled = true;
+    btn.textContent = 'Analyzing...';
+    resultDiv.innerHTML = '<p class="loading">Please wait, analyzing resume...</p>';
+
+    // Send file to API
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await fetch('/api/v1/analyze', {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        resultDiv.innerHTML = '<div class="error">Error: ' + (data.detail || 'Something went wrong') + '</div>';
+        return;
+      }
+
+      showFullAnalysis(data);
+
+    } catch (error) {
+      resultDiv.innerHTML = '<div class="error">Error: Could not connect to the server. Make sure the server is running.</div>';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Analyze Resume';
+    }
+  }
+
+
+  function showFullAnalysis(data) {
+    const div = document.getElementById('result');
+
+    const c = data.contact;
+    const exp = data.experience;
+    const role = data.role_prediction;
+
+    // Skills
+    let skillsHtml = '';
+    if (data.skills && data.skills.length > 0) {
+      data.skills.forEach(function(skill) {
+        skillsHtml += '<span class="skill-tag">' + skill + '</span>';
+      });
+    } else {
+      skillsHtml = '<p>No skills detected</p>';
+    }
+
+    // Education
+    let eduHtml = '';
+    if (data.education && data.education.length > 0) {
+      data.education.forEach(function(edu) {
+        eduHtml += '<p>' + (edu.degree || '') + ' ' + (edu.field || '') + ' - ' + (edu.institution || '') + ' ' + (edu.year || '') + '</p>';
+      });
+    } else {
+      eduHtml = '<p>No education details found</p>';
+    }
+
+    div.innerHTML = `
+      <h2>Analysis Results</h2>
+
+      <div class="result-box">
+        <h3>Predicted Job Role</h3>
+        <table>
+          <tr><td>Role</td><td><strong>${role.predicted_role}</strong></td></tr>
+          <tr><td>Confidence</td><td>${(role.confidence * 100).toFixed(1)}%</td></tr>
+        </table>
+      </div>
+
+      <div class="result-box">
+        <h3>Contact Information</h3>
+        <table>
+          <tr><td>Name</td><td>${c.name || 'Not found'}</td></tr>
+          <tr><td>Email</td><td>${c.email || 'Not found'}</td></tr>
+          <tr><td>Phone</td><td>${c.phone || 'Not found'}</td></tr>
+          <tr><td>LinkedIn</td><td>${c.linkedin || 'Not found'}</td></tr>
+          <tr><td>GitHub</td><td>${c.github || 'Not found'}</td></tr>
+        </table>
+      </div>
+
+      <div class="result-box">
+        <h3>Experience</h3>
+        <table>
+          <tr><td>Estimated Years</td><td>${exp.estimated_years || 'Not found'}</td></tr>
+          <tr><td>Mentioned in Resume</td><td>${exp.mentioned_years || 'Not found'}</td></tr>
+          <tr><td>Calculated from Dates</td><td>${exp.calculated_years || 'Not found'}</td></tr>
+        </table>
+      </div>
+
+      <div class="result-box">
+        <h3>Technical Skills (${data.skills.length} found)</h3>
+        ${skillsHtml}
+      </div>
+
+      <div class="result-box">
+        <h3>Education</h3>
+        ${eduHtml}
+      </div>
+
+      <div class="result-box">
+        <h3>File Info</h3>
+        <table>
+          <tr><td>File Name</td><td>${data.filename}</td></tr>
+          <tr><td>Word Count</td><td>${data.word_count}</td></tr>
+          <tr><td>Processing Time</td><td>${data.processing_time_ms} ms</td></tr>
+        </table>
+      </div>
+    `;
+  }
+
+</script>
+
+</body>
+</html>
